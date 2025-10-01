@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css"
+        integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T" crossorigin="anonymous">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>CNN Number Predictor</title>
+</head>
+
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-md-6 offset-md-3">
+                <h2 class="text-center text-dark mt-5">CNN Number Predictor</h2>
+            </div>
+        </div>
+
+        <div class="row justify-content-center">
+            <div class="col-auto">
+                <canvas width="300" height="300" id="number-canvas"
+                    style="border:1px solid #000000; border-radius: 6px;">
+                    Your browser does not support the HTML5 canvas tag.
+                </canvas>
+            </div>
+        </div>
+
+        <form method="POST">
+            <div class="row justify-content-center">
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary btn-lg mt-2" onclick="sendData(event)">Predict</button>
+                    <button type="button" class="btn btn-danger btn-lg mt-2" onclick="clearCanvas(event)">Clear</button>
+                </div>
+
+            </div>
+        </form>
+
+        <div class="row justify-content-center">
+            <div class="col-auto border border-dark mt-2 rounded">
+                <h2 class="text-center text-dark mt-5"><span id="prediction-text"></span></h2>
+            </div>
+        </div>
+</body>
+
+<script>
+    var canvas = document.getElementById("number-canvas");
+    var context = canvas.getContext("2d");
+    context.fillStyle = "black";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    var smallCanvas = document.createElement('can')
+
+    var drawing = false
+
+    canvas.addEventListener("mousedown", () => { drawing = true; });
+    canvas.addEventListener("mouseup", () => { drawing = false; context.beginPath(); });
+    canvas.addEventListener("mousemove", draw);
+
+    function draw(e) {
+        if (!drawing) return;
+        context.lineWidth = 15;
+        context.lineCap = "round";
+        context.strokeStyle = "white";
+        context.lineTo(e.offsetX, e.offsetY);
+        context.stroke();
+
+    }
+
+    function clearCanvas(e) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "black";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function sendData(e) {
+        e.preventDefault();
+
+        // scale down
+        let smallCanvas = document.createElement('canvas');
+        smallCanvas.width = 28;
+        smallCanvas.height = 28;
+        let smallCtx = smallCanvas.getContext('2d');
+        smallCtx.drawImage(canvas, 0, 0, 28, 28);
+
+        let imgData = smallCtx.getImageData(0, 0, 28, 28);
+
+        let pixels = [];
+        for (let i = 0; i < imgData.data.length; i += 4) {
+            let r = imgData.data[i];
+            let g = imgData.data[i + 1];
+            let b = imgData.data[i + 2];
+            let a = imgData.data[i + 3];
+            pixels.push((r + g + b) / 3);
+        }
+
+        fetch("/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pixels: pixels })
+        })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("prediction-text").innerText = `Prediction: ${data.prediction} (Confidence: ${data.confidence}%)`;
+
+                document.getElementById("prediction-text").innerText = `Prediction: ${data.prediction}\nConfidence: ${data.confidence}%`;
+            });
+    }
+</script>
+<html
